@@ -4,7 +4,7 @@ R / R Markdown pipeline that turns locally exported **Dreem-style headband sleep
 
 **[View the rendered HTML report](https://Senagulsum.github.io/dreem-sleep-html-report/)** · [source](analysis/report.Rmd)
 
-> **Data notice:** all nights are **simulated** by [`R/simulate_nights.R`](R/simulate_nights.R). No real headband recordings are included. This project is independent and not affiliated with the maker of the Dreem headband.
+> **Data notice:** all nights are **simulated** by [`data-raw/simulate_nights.R`](data-raw/simulate_nights.R). No real headband recordings are included. This project is independent and not affiliated with the maker of the Dreem headband.
 
 ## Input format
 
@@ -46,6 +46,19 @@ Tested with R 4.6.1.
 ## Related
 
 - [mam-sensor-dreem-html](https://github.com/Senagulsum/mam-sensor-dreem-html): MaM Sense EMG report recorded alongside the headband, with a tab that links here
+
+## Repository layout
+
+```
+R/            core functions only (hypnogram_metrics.R), no data generation
+data-raw/     simulate_nights.R: script that generates the synthetic inputs
+data/         generated inputs (reports/<one folder per night>/); replace with your own files in the same format
+analysis/     report.Rmd: the analysis, reading only from data/
+docs/         index.html: rendered report, served by GitHub Pages
+run_all.R     regenerates data/ and renders docs/index.html
+```
+
+To run the pipeline on real data, keep `R/` and `analysis/`, skip `data-raw/`, and place your files in `data/`.
 
 ## License
 

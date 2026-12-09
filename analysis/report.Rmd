@@ -24,7 +24,7 @@ library(knitr)
 source("R/hypnogram_metrics.R")
 ```
 
-> **All nights in this report are simulated** by `R/simulate_nights.R`.
+> **All nights in this report are simulated** by `data-raw/simulate_nights.R`.
 > No real headband recordings are included. This project is independent and
 > not affiliated with the maker of the Dreem headband.
 
