@@ -1,0 +1,130 @@
+---
+title: "Dreem-style headband sleep report"
+subtitle: "Hypnograms, sleep metrics and device-agreement checks on simulated nights"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: hide
+    df_print: kable
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 9, fig.height = 4.5, dpi = 110)
+# Paths are relative to the repository root (run_all.R sets knit_root_dir)
+```
+
+```{r packages}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(knitr)
+source("R/hypnogram_metrics.R")
+```
+
+> **All nights in this report are simulated** by `R/simulate_nights.R`.
+> No real headband recordings are included. This project is independent and
+> not affiliated with the maker of the Dreem headband.
+
+## 1. Import
+
+Each night is a folder holding `sleep_stages.csv` (30-s epochs),
+`signal_quality.csv` and the device's own `summary.csv`.
+
+```{r import}
+reps <- read_all_reports("data/reports")
+reps$stages |> count(night, name = "epochs") |>
+  left_join(reps$quality |> group_by(night) |>
+              summarise(median_signal_quality = median(reported_quality)),
+            by = "night")
+```
+
+## 2. Hypnograms
+
+```{r hypnograms, fig.height = 8}
+stage_cols <- c(WAKE = "#e34a33", REM = "#fd8d3c", N1 = "#9ecae1",
+                N2 = "#4292c6", N3 = "#08306b")
+reps$stages |>
+  group_by(night) |>
+  mutate(hours = (start_unix_seconds - min(start_unix_seconds)) / 3600) |>
+  ungroup() |>
+  ggplot(aes(hours, stage)) +
+  geom_step(aes(group = night), colour = "grey40", linewidth = 0.3) +
+  geom_point(aes(colour = stage), size = 0.4, shape = 15) +
+  scale_colour_manual(values = stage_cols, guide = "none") +
+  facet_wrap(~ night, ncol = 1) +
+  labs(x = "Hours since lights off", y = NULL) +
+  theme_minimal(base_size = 9)
+```
+
+## 3. Night-level metrics
+
+Definitions: **SOL** = lights off to first non-wake epoch; **WASO** = wake
+between sleep onset and final awakening; **awakenings** = wake bouts of ≥ 1 min
+within that period; **REM latency** from sleep onset.
+
+```{r metrics}
+m <- night_metrics(reps$stages)
+m |>
+  select(night, tib_min, tst_min, sleep_efficiency, sol_min, waso_min,
+         rem_latency_min, awakenings, n3_pct, rem_pct) |>
+  mutate(across(where(is.numeric), ~ round(.x, 1)))
+```
+
+```{r composition}
+m |>
+  select(night, N1 = n1_pct, N2 = n2_pct, N3 = n3_pct, REM = rem_pct) |>
+  pivot_longer(-night, names_to = "stage", values_to = "pct") |>
+  mutate(stage = factor(stage, c("N1", "N2", "N3", "REM"))) |>
+  ggplot(aes(night, pct, fill = stage)) +
+  geom_col() +
+  scale_fill_manual(values = stage_cols) +
+  coord_flip() +
+  labs(x = NULL, y = "% of total sleep time", fill = NULL) +
+  theme_minimal()
+```
+
+## 4. Sleep across the night
+
+Deep sleep (N3) should concentrate in the first third, REM in the last.
+
+```{r thirds}
+reps$stages |>
+  group_by(night) |>
+  mutate(third = cut(epoch_index, 3, labels = c("First", "Middle", "Last"))) |>
+  group_by(third) |>
+  summarise(N3_pct = 100 * mean(stage == "N3"), REM_pct = 100 * mean(stage == "REM")) |>
+  mutate(across(where(is.numeric), ~ round(.x, 1)))
+```
+
+## 5. Stage transitions
+
+```{r transitions, fig.width = 5.5, fig.height = 4.5}
+transition_table(reps$stages) |>
+  ggplot(aes(next_stage, stage, fill = prob)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = sprintf("%.2f", prob)), size = 3,
+            colour = ifelse(transition_table(reps$stages)$prob > 0.5, "white", "black")) +
+  scale_fill_gradient(low = "#f7fbff", high = "#08306b") +
+  labs(x = "Next epoch", y = "Current epoch", fill = "P") +
+  theme_minimal()
+```
+
+## 6. Agreement with the device summary
+
+The report recomputes the device's headline numbers from the epoch file and
+flags differences, a useful check before any pooled analysis.
+
+```{r agreement}
+device_agreement(m, reps$summary) |>
+  mutate(across(where(is.numeric), ~ round(.x, 1)),
+         flag = abs(difference) > 5)
+```
+
+## Session info
+
+```{r session}
+sessionInfo()
+```

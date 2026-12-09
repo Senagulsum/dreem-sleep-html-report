@@ -1,0 +1,6 @@
+metric,value,unit,source
+report_format,simulated,,schema
+record_start_unix_seconds,1744497485,Unix seconds,device
+total_sleep_time,411,minutes,device
+sleep_onset_latency,17.5,minutes,device
+sleep_efficiency,88,percent,device
